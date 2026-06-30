@@ -5,7 +5,7 @@ import pika
 from shared_logger import setup_logger
 
 # --- CONFIGURATION LOCALISÉE ---
-WATCH_DIR = "../musique_mp3"  # Le dossier à surveiller (crée-le sur ton ordi)
+WATCH_DIR = "/home/cedric/S6/Mr_Naina/musique"  # Le dossier à surveiller (crée-le sur ton ordi)
 CHECK_INTERVAL_SECONDS = 10    # Pour tes tests, 10s c'est mieux que 10mn !
 QUEUE_NAME = "queue_fichiers_detectes"
 

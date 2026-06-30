@@ -11,6 +11,11 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List, Optional
 
+# 1. Ajoute cet import tout en haut avec les autres :
+from fastapi.staticfiles import StaticFiles
+
+# 2. Ajoute cette ligne juste après la création de "SERVER_STORAGE_DIR" :
+app.mount("/tracks", StaticFiles(directory=SERVER_STORAGE_DIR), name="tracks")
 # ==========================================
 # 🗄️ CONFIGURATION DE LA BASE DE DONNÉES SQLITE
 # ==========================================

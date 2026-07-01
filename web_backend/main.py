@@ -187,6 +187,20 @@ async def upload_audio(
 def get_all_tracks(db=Depends(get_db)):
     return db.query(MP3Track).all()
 
+# --- NOUVELLE ROUTE : Recherche pour le remplacement manuel ---
+@app.get("/api/songs")
+def search_songs(search: str = "", db=Depends(get_db)):
+    """
+    Recherche des morceaux par titre ou par artiste (insensible à la casse)
+    pour alimenter la modale de remplacement manuel du frontend.
+    """
+    if not search:
+        return []
+    return db.query(MP3Track).filter(
+        (MP3Track.title.ilike(f"%{search}%")) | 
+        (MP3Track.artist.ilike(f"%{search}%"))
+    ).all()
+
 # ==========================================
 # 🛠️ ALGORITHME ET GESTION DES PLAYLISTS PERSISTANTES
 # ==========================================

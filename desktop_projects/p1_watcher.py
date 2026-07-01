@@ -2,84 +2,119 @@ import os
 import time
 import json
 import pika
-from shared_logger import setup_logger
+import config
+import zipfile
+from logger import log_action
+from watchdog.observers import Observer
+from watchdog.events import FileSystemEventHandler
 
-# --- CONFIGURATION LOCALISÉE ---
-WATCH_DIR = "/home/cedric/S6/Mr_Naina/musique"  # Le dossier à surveiller (crée-le sur ton ordi)
-CHECK_INTERVAL_SECONDS = 10    # Pour tes tests, 10s c'est mieux que 10mn !
-QUEUE_NAME = "queue_fichiers_detectes"
+class MP3Handler(FileSystemEventHandler):
+    def __init__(self, channel):
+        self.channel = channel
 
-# Initialisation du logger partagé
-logger = setup_logger("Programme 1")
+    def on_created(self, event):
+        if event.is_directory:
+            return
 
-def scan_directory():
-    """Scanne le dossier et retourne uniquement les chemins absolus des fichiers MP3."""
-    if not os.path.exists(WATCH_DIR):
-        os.makedirs(WATCH_DIR)
-        logger.info(f"Dossier de surveillance créé automatiquement : {WATCH_DIR}")
-        return []
+        file_path = os.path.abspath(event.src_path)
+        file_name = os.path.basename(file_path).lower()
 
-    mp3_files = []
-    # Lecture du répertoire
-    for filename in os.listdir(WATCH_DIR):
-        # Filtrage strict : uniquement l'extension .mp3 (insensible à la casse)
-        if filename.lower().endswith('.mp3'):
-            full_path = os.path.abspath(os.path.join(WATCH_DIR, filename))
-            mp3_files.append(full_path)
-            
-    return mp3_files
+        # CAS 1 : C'est un fichier MP3 classique
+        if file_name.endswith('.mp3'):
+            log_action("Programme 1", f"🔍 Nouveau fichier MP3 détecté : {os.path.basename(file_path)}")
+            time.sleep(0.5)  # Sécurité pour s'assurer que le transfert est fini
+            self.send_to_queue(file_path)
 
-def send_to_rabbitmq(filepath):
-    """Se connecte à RabbitMQ et publie le chemin du fichier dans la Queue 1."""
-    try:
-        # Connexion au serveur RabbitMQ local
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host='localhost'))
-        channel = connection.channel()
+        # CAS 2 : C'est un fichier ZIP contenant potentiellement des MP3
+        elif file_name.endswith('.zip'):
+            log_action("Programme 1", f"📦 Archive ZIP détectée : {os.path.basename(file_path)}")
+            time.sleep(1.0)  # Sécurité de transfert pour les gros fichiers ZIP
+            self.handle_zip_file(file_path)
 
-        # Déclaration de la file d'attente (si elle n'existe pas déjà)
-        channel.queue_declare(queue=QUEUE_NAME, durable=True)
-
-        # Structuration du message au format JSON
-        message = {"filepath": filepath}
-        
-        # Envoi du message
-        channel.basic_publish(
-            exchange='',
-            routing_key=QUEUE_NAME,
-            body=json.dumps(message),
-            properties=pika.BasicProperties(
-                delivery_mode=2,  # Rendre le message persistant
+    def send_to_queue(self, file_path):
+        """Envoie le chemin d'un fichier MP3 vers la Queue 1."""
+        payload = {"file_path": file_path}
+        try:
+            self.channel.queue_declare(queue=config.QUEUE_NEW_FILES, durable=False)
+            self.channel.basic_publish(
+                exchange='',
+                routing_key=config.QUEUE_NEW_FILES,
+                body=json.dumps(payload)
             )
-        )
-        
-        # Journalisation demandée : Heure - Programme - Fichier détecté
-        logger.info(f"Fichier MP3 détecté \n\t{filepath}")
-        
-        connection.close()
-    except Exception as e:
-        logger.error(f"Erreur de connexion à RabbitMQ ou d'envoi : {str(e)}")
+            log_action("Programme 1", f"🚀 {os.path.basename(file_path)} envoyé avec succès à la Queue 1.")
+        except Exception as e:
+            log_action("Programme 1", f"Erreur lors de l'envoi vers RabbitMQ : {e}", "ERROR")
+
+    def handle_zip_file(self, zip_path):
+        """Désarchive le fichier ZIP et traite les MP3 s'y trouvant."""
+        try:
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                # Liste des fichiers valides (.mp3) à l'intérieur du ZIP
+                mp3_files = [f for f in zip_ref.namelist() if f.lower().endswith('.mp3') and not f.startswith('__MACOSX')]
+                
+                if not mp3_files:
+                    log_action("Programme 1", f"⚠️ Le fichier ZIP {os.path.basename(zip_path)} ne contient aucun MP3.", "WARNING")
+                    # Déplacement optionnel vers le dossier d'erreur ou suppression
+                    if not os.path.exists(config.ERROR_DIR):
+                        os.makedirs(config.ERROR_DIR)
+                    import shutil
+                    shutil.move(zip_path, os.path.join(config.ERROR_DIR, os.path.basename(zip_path)))
+                    return
+
+                log_action("Programme 1", f"🔓 Extraction de {len(mp3_files)} fichier(s) MP3 depuis l'archive...")
+                
+                for member in mp3_files:
+                    # Extraction individuelle pour éviter de recréer des arborescences complexes indésirables
+                    filename = os.path.basename(member)
+                    if not filename: 
+                        continue
+                    
+                    target_path = os.path.join(config.WATCH_DIR, filename)
+                    
+                    # Extraction du contenu du fichier MP3 directement dans le dossier surveillé
+                    with zip_ref.open(member) as source, open(target_path, "wb") as target:
+                        target.write(source.read())
+                    
+                    log_action("Programme 1", f"✨ Extrait : {filename}")
+                    # Envoi immédiat à la file d'attente
+                    self.send_to_queue(target_path)
+            
+            # Une fois extrait avec succès, on supprime le fichier ZIP d'origine du répertoire surveillé
+            os.remove(zip_path)
+            log_action("Programme 1", f"🧹 Archive d'origine supprimée : {os.path.basename(zip_path)}")
+
+        except zipfile.BadZipFile:
+            log_action("Programme 1", f"❌ Fichier ZIP corrompu ou incomplet : {os.path.basename(zip_path)}", "ERROR")
+        except Exception as e:
+            log_action("Programme 1", f"Erreur lors du traitement du ZIP : {e}", "ERROR")
 
 def main():
-    logger.info(f"Démarrage de la surveillance dans le dossier : {os.path.abspath(WATCH_DIR)}")
-    
-    while True:
-        try:
-            # Récupération de la liste des chemins
-            files = scan_directory()
-            
-            # Si des fichiers sont trouvés, on les envoie un par un
-            for filepath in files:
-                send_to_rabbitmq(filepath)
-                
-            # Temporisation configurable avant le prochain scan
-            time.sleep(CHECK_INTERVAL_SECONDS)
-            
-        except KeyboardInterrupt:
-            logger.info("Arrêt du Programme 1 par l'utilisateur.")
-            break
-        except Exception as e:
-            logger.error(f"Une exception est survenue dans la boucle principale : {str(e)}")
-            time.sleep(5)
+    try:
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=config.RABBITMQ_HOST))
+        channel = connection.channel()
+        
+        if not os.path.exists(config.WATCH_DIR):
+            os.makedirs(config.WATCH_DIR)
 
-if __name__ == "__main__":
+        log_action("Programme 1", f"👀 Surveillance activée (.mp3, .zip) sur : {config.WATCH_DIR}")
+
+        event_handler = MP3Handler(channel)
+        observer = Observer()
+        observer.schedule(event_handler, path=config.WATCH_DIR, recursive=False)
+        observer.start()
+
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            observer.stop()
+            log_action("Programme 1", "👋 Arrêt de la surveillance du dossier.")
+        
+        observer.join()
+        connection.close()
+
+    except Exception as e:
+        print(f"[ERREUR CRITIQUE] Impossible de démarrer le Watcher : {e}")
+
+if __name__ == '__main__':
     main()

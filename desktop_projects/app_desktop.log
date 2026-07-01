@@ -615,3 +615,131 @@ Programme 3 - 10h00 : Fichier introuvable localement : /home/itu/S6/Mr_Naina/Ges
 Programme 3 - 10h00 : Fichier introuvable localement : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Indila_-_Love_Story__Official_Music_Video_(256k).mp3
 Programme 3 - 10h00 : Fichier introuvable localement : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/JVKE_-_this_is_what_falling_in_love_feels_like_(Official_Video)(256k).mp3
 Programme 3 - 10h00 : Fichier introuvable localement : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Indila_-_Love_Story__Official_Music_Video_(256k).mp3
+Programme 1 - 08h12 : Démarrage de la surveillance dans le dossier : /home/cedric/S6/Mr_Naina/musique
+Programme 1 - 08h12 : Une exception est survenue dans la boucle principale : [Errno 13] Permission denied: '/home/cedric'
+Programme 1 - 08h13 : Démarrage de la surveillance dans le dossier : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3
+Programme 1 - 08h13 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Ankino.mp3
+Programme 1 - 08h13 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Antanambao.MP3
+Programme 1 - 08h13 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/IAO.MP3
+Programme 2 - 08h13 : En attente de fichiers MP3 pour extraction. Pour quitter, faites CTRL+C
+Programme 2 - 08h13 : Extraction démarrée pour Ankino.mp3
+Programme 2 - 08h13 : Extraction terminée à 08h13min28s pour Ankino.mp3
+Programme 2 - 08h13 : Extraction démarrée pour Antanambao.MP3
+Programme 2 - 08h13 : Extraction terminée à 08h13min28s pour Antanambao.MP3
+Programme 2 - 08h13 : Extraction démarrée pour IAO.MP3
+Programme 2 - 08h13 : Extraction terminée à 08h13min28s pour IAO.MP3
+Programme 1 - 08h13 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Ankino.mp3
+Programme 2 - 08h13 : Extraction démarrée pour Ankino.mp3
+Programme 2 - 08h13 : Extraction terminée à 08h13min31s pour Ankino.mp3
+Programme 1 - 08h13 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Antanambao.MP3
+Programme 2 - 08h13 : Extraction démarrée pour Antanambao.MP3
+Programme 2 - 08h13 : Extraction terminée à 08h13min31s pour Antanambao.MP3
+Programme 1 - 08h13 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/IAO.MP3
+Programme 2 - 08h13 : Extraction démarrée pour IAO.MP3
+Programme 2 - 08h13 : Extraction terminée à 08h13min31s pour IAO.MP3
+Programme 3 - 08h13 : En attente de métadonnées pour envoi vers l'API. Pour quitter : CTRL+C
+Programme 3 - 08h13 : Envoi vers l'API démarré pour Ankino.mp3
+Programme 3 - 08h13 : Échec de l'envoi à l'API pour Ankino.mp3 : HTTPConnectionPool(host='localhost', port=8000): Max retries exceeded with url: /api/upload (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7a1d39111e70>: Failed to establish a new connection: [Errno 111] Connection refused'))
+Programme 3 - 08h13 : Fichier déplacé dans le dossier d'erreur : ./musique_erreur/Ankino.mp3
+Programme 3 - 08h13 : Envoi vers l'API démarré pour Antanambao.MP3
+Programme 3 - 08h13 : Échec de l'envoi à l'API pour Antanambao.MP3 : HTTPConnectionPool(host='localhost', port=8000): Max retries exceeded with url: /api/upload (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7a1d39112620>: Failed to establish a new connection: [Errno 111] Connection refused'))
+Programme 3 - 08h13 : Fichier déplacé dans le dossier d'erreur : ./musique_erreur/Antanambao.MP3
+Programme 3 - 08h13 : Envoi vers l'API démarré pour IAO.MP3
+Programme 3 - 08h13 : Échec de l'envoi à l'API pour IAO.MP3 : HTTPConnectionPool(host='localhost', port=8000): Max retries exceeded with url: /api/upload (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7a1d39112f20>: Failed to establish a new connection: [Errno 111] Connection refused'))
+Programme 3 - 08h13 : Fichier déplacé dans le dossier d'erreur : ./musique_erreur/IAO.MP3
+Programme 3 - 08h13 : Fichier introuvable localement : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Ankino.mp3
+Programme 3 - 08h13 : Fichier introuvable localement : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Antanambao.MP3
+Programme 3 - 08h13 : Fichier introuvable localement : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/IAO.MP3
+Programme 3 - 08h20 : Arrêt du Programme 3 par l'utilisateur.
+Programme 3 - 08h20 : En attente de métadonnées pour envoi vers l'API. Pour quitter : CTRL+C
+Programme 3 - 08h22 : Arrêt du Programme 3 par l'utilisateur.
+Programme 2 - 08h22 : Arrêt du Programme 2 par l'utilisateur.
+Programme 1 - 08h22 : Arrêt du Programme 1 par l'utilisateur.
+Programme 2 - 08h22 : En attente de fichiers MP3 pour extraction. Pour quitter, faites CTRL+C
+Programme 1 - 08h22 : Démarrage de la surveillance dans le dossier : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3
+Programme 3 - 08h22 : En attente de métadonnées pour envoi vers l'API. Pour quitter : CTRL+C
+Programme 3 - 08h23 : Arrêt du Programme 3 par l'utilisateur.
+Programme 2 - 08h23 : Arrêt du Programme 2 par l'utilisateur.
+Programme 1 - 08h23 : Arrêt du Programme 1 par l'utilisateur.
+Programme 2 - 08h24 : En attente de fichiers MP3 pour extraction. Pour quitter, faites CTRL+C
+Programme 1 - 08h24 : Démarrage de la surveillance dans le dossier : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3
+Programme 1 - 08h24 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Ankino.mp3
+Programme 2 - 08h24 : Extraction démarrée pour Ankino.mp3
+Programme 1 - 08h24 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/Antanambao.MP3
+Programme 1 - 08h24 : Fichier MP3 détecté 
+	/home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3/IAO.MP3
+Programme 2 - 08h24 : Extraction terminée à 08h24min55s pour Ankino.mp3
+Programme 2 - 08h24 : Extraction démarrée pour Antanambao.MP3
+Programme 2 - 08h24 : Extraction terminée à 08h24min55s pour Antanambao.MP3
+Programme 2 - 08h24 : Extraction démarrée pour IAO.MP3
+Programme 2 - 08h24 : Extraction terminée à 08h24min55s pour IAO.MP3
+Programme 3 - 08h24 : En attente de métadonnées pour envoi vers l'API. Pour quitter : CTRL+C
+Programme 3 - 08h24 : Envoi vers l'API démarré pour Ankino.mp3
+Programme 3 - 08h24 : Envoi réussi (Success) pour Ankino.mp3
+Programme 3 - 08h24 : Fichier local supprimé : Ankino.mp3
+Programme 3 - 08h24 : Envoi vers l'API démarré pour Antanambao.MP3
+Programme 3 - 08h24 : Envoi réussi (Success) pour Antanambao.MP3
+Programme 3 - 08h24 : Fichier local supprimé : Antanambao.MP3
+Programme 3 - 08h24 : Envoi vers l'API démarré pour IAO.MP3
+Programme 3 - 08h24 : Envoi réussi (Success) pour IAO.MP3
+Programme 3 - 08h24 : Fichier local supprimé : IAO.MP3
+Programme 3 - 09h04 : Arrêt du Programme 3 par l'utilisateur.
+Programme 2 - 09h04 : Arrêt du Programme 2 par l'utilisateur.
+Programme 1 - 09h04 : Arrêt du Programme 1 par l'utilisateur.
+Programme 4 - 09h57 : Aiguilleur-Nettoyeur prêt et à l'écoute de la Queue 3...
+Programme 3 - 09h58 : En attente de messages dans la Queue 2...
+Programme 2 - 09h59 : Extracteur prêt et à l'écoute de la Queue 1...
+Programme 1 - 10h00 : 👀 Surveillance activée sur le dossier : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3
+Programme 3 - 10h38 : En attente de messages dans la Queue 2...
+Programme 2 - 10h38 : Extracteur prêt et à l'écoute de la Queue 1...
+Programme 1 - 10h38 : 👋 Arrêt de la surveillance du dossier.
+Programme 1 - 10h38 : 👀 Surveillance activée sur : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3
+Programme 1 - 10h38 : 🔍 Nouveau fichier détecté : mp3.zip
+Programme 1 - 10h38 : 🚀 mp3.zip envoyé à la Queue 1.
+Programme 2 - 10h38 : Analyse et extraction ID3 pour mp3.zip...
+Programme 2 - 10h38 : ✅ Métadonnées transférées avec succès pour mp3.zip
+Programme 3 - 10h38 : Analyse, filtrage et envoi de mp3.zip → en cours...
+Programme 3 - 10h38 : ⏳ REJET DURÉE pour mp3.zip ➔ Durée de 8m 18s supérieure à la limite de 3m 0s (180s).
+Programme 4 - 10h38 : 🛡️ Déplacé en quarantaine : mp3.zip
+Programme 4 - 10h56 : Aiguilleur-Nettoyeur prêt et à l'écoute de la Queue 3...
+Programme 3 - 10h56 : En attente de messages dans la Queue 2...
+Programme 2 - 10h56 : Extracteur prêt et à l'écoute de la Queue 1...
+Programme 1 - 10h56 : 👀 Surveillance activée (.mp3, .zip) sur : /home/itu/S6/Mr_Naina/Gestion_Mp3/musique_mp3
+Programme 1 - 10h56 : 📦 Archive ZIP détectée : mp3.zip
+Programme 1 - 10h56 : 🔓 Extraction de 3 fichier(s) MP3 depuis l'archive...
+Programme 1 - 10h56 : ✨ Extrait : Ankino.mp3
+Programme 1 - 10h56 : 🚀 Ankino.mp3 envoyé avec succès à la Queue 1.
+Programme 2 - 10h56 : Analyse et extraction ID3 pour Ankino.mp3...
+Programme 2 - 10h56 : ✅ Métadonnées transférées avec succès pour Ankino.mp3
+Programme 3 - 10h56 : Analyse, filtrage et envoi de Ankino.mp3 → en cours...
+Programme 3 - 10h56 : ⏳ REJET DURÉE pour Ankino.mp3 ➔ Durée de 3m 50s supérieure à la limite de 3m 0s (180s).
+Programme 1 - 10h56 : ✨ Extrait : Antanambao.MP3
+Programme 1 - 10h56 : 🚀 Antanambao.MP3 envoyé avec succès à la Queue 1.
+Programme 2 - 10h56 : Analyse et extraction ID3 pour Antanambao.MP3...
+Programme 1 - 10h56 : ✨ Extrait : IAO.MP3
+Programme 1 - 10h56 : 🚀 IAO.MP3 envoyé avec succès à la Queue 1.
+Programme 1 - 10h56 : 🧹 Archive d'origine supprimée : mp3.zip
+Programme 1 - 10h56 : 🔍 Nouveau fichier MP3 détecté : Ankino.mp3
+Programme 4 - 10h56 : 🛡️ Sécurité : Ankino.mp3 préservé et déplacé dans la quarantaine (musique_erreurs).
+Programme 2 - 10h56 : ✅ Métadonnées transférées avec succès pour Antanambao.MP3
+Programme 3 - 10h56 : Analyse, filtrage et envoi de Antanambao.MP3 → en cours...
+Programme 2 - 10h56 : Analyse et extraction ID3 pour IAO.MP3...
+Programme 2 - 10h56 : ✅ Métadonnées transférées avec succès pour IAO.MP3
+Programme 3 - 10h56 : API a accepté le fichier Antanambao.MP3
+Programme 3 - 10h56 : Analyse, filtrage et envoi de IAO.MP3 → en cours...
+Programme 4 - 10h56 : 🧹 Nettoyage : Antanambao.MP3 supprimé avec succès du dossier de surveillance.
+Programme 3 - 10h56 : ⏳ REJET DURÉE pour IAO.MP3 ➔ Durée de 3m 48s supérieure à la limite de 3m 0s (180s).
+Programme 1 - 10h56 : 🚀 Ankino.mp3 envoyé avec succès à la Queue 1.
+Programme 1 - 10h56 : 🔍 Nouveau fichier MP3 détecté : Antanambao.MP3
+Programme 4 - 10h56 : 🛡️ Sécurité : IAO.MP3 préservé et déplacé dans la quarantaine (musique_erreurs).
+Programme 1 - 10h56 : 🚀 Antanambao.MP3 envoyé avec succès à la Queue 1.
+Programme 1 - 10h56 : 🔍 Nouveau fichier MP3 détecté : IAO.MP3
+Programme 1 - 10h56 : 🚀 IAO.MP3 envoyé avec succès à la Queue 1.

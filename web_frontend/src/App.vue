@@ -2,18 +2,18 @@
 import { ref, onMounted } from 'vue'
 import { usePlaylistStore } from '@/stores/playListStore'
 import PlaylistForm from '@/components/PlayListForm.vue'
-import PlaylistTracks from '@/components/LibraryTracks.vue'
-import LibraryTracks from './components/LibraryTracks.vue'
-import AudioPlayer from './components/AudioPlayer.vue'
+import PlaylistTracks from '@/components/PlayListTracks.vue'
+import LibraryTracks from '@/components/LibraryTracks.vue'
+import SavedPlaylists from '@/components/SavedPlaylists.vue'
+import AuthForm from '@/components/AuthForm.vue'
+import AudioPlayer from '@/components/AudioPlayer.vue'
 import '@/assets/css/theme.css'
 
 const playlistStore = usePlaylistStore()
 const isDark = ref(false)
 
-// --- GESTION DE LA NAVIGATION DYNAMIQUE ---
-// 'browse' affichera le générateur de playlist
-// 'tracks' affichera la bibliothèque globale SQLite
-const currentView = ref<'browse' | 'tracks'>('browse')
+// Changement de vue étendu : 'browse' | 'tracks' | 'playlists'
+const currentView = ref<'browse' | 'tracks' | 'playlists'>('browse')
 
 const toggleTheme = () => {
   isDark.value = !isDark.value
@@ -25,10 +25,18 @@ const toggleTheme = () => {
 onMounted(() => {
   playlistStore.fetchAllTracks()
 
+  // Restauration automatique du thème graphique
   const savedTheme = localStorage.getItem('theme')
   if (savedTheme === 'dark') {
     isDark.value = true
     document.documentElement.setAttribute('data-theme', 'dark')
+  }
+
+  // Restauration de session utilisateur stockée localement
+  const savedSession = localStorage.getItem('user_session')
+  if (savedSession) {
+    playlistStore.currentUser = JSON.parse(savedSession)
+    playlistStore.fetchUserPlaylists() // Charge ses données associées
   }
 })
 </script>
@@ -37,13 +45,25 @@ onMounted(() => {
   <div class="app-window">
     <div class="app-container-helper">
       
-      <div class="app-main-layout">
-        <!-- BARRE LATÉRALE AVEC ÉVÉNEMENTS DE CLIC -->
+      <!-- CAS 1 : L'UTILISATEUR N'EST PAS CONNECTÉ -->
+      <div v-if="!playlistStore.currentUser" class="auth-container-layout">
+        <AuthForm />
+      </div>
+
+      <!-- CAS 2 : APPLICATION GLOBALE COMPLÈTE APRES LOGIN -->
+      <div v-else class="app-main-layout">
+        <!-- BARRE LATÉRALE DE NAVIGATION -->
         <aside class="sidebar">
           <div class="sidebar-top">
-            <div class="sidebar-title">Library</div>
+            <div class="sidebar-title">Music Manager</div>
+            
+            <!-- Profil utilisateur connecté -->
+            <div class="user-badge">
+              👤 {{ playlistStore.currentUser.username }}
+              <button @click="playlistStore.logout()" class="logout-btn">Déconnexion</button>
+            </div>
+
             <nav class="nav-group">
-              <!-- Onglet Browse / Générateur -->
               <div 
                 class="nav-item" 
                 :class="{ active: currentView === 'browse' }"
@@ -52,7 +72,6 @@ onMounted(() => {
                 🎵 Browse
               </div>
               
-              <!-- Onglet Local Tracks / Bibliothèque Globale -->
               <div 
                 class="nav-item" 
                 :class="{ active: currentView === 'tracks' }"
@@ -60,39 +79,81 @@ onMounted(() => {
               >
                 📂 Local Tracks
               </div>
+
+              <!-- NOUVEL ONGLET DE GESTION -->
+              <div 
+                class="nav-item" 
+                :class="{ active: currentView === 'playlists' }"
+                @click="currentView = 'playlists'"
+              >
+                🔀 My Playlists
+              </div>
             </nav>
           </div>
           
           <button @click="toggleTheme" class="theme-toggle-btn">
             <span v-if="isDark">☀️ Mode Clair</span>
-            <span v-else>🌙 Mode Sombre</span>
+            <span v-else">🌙 Mode Sombre</span>
           </button>
         </aside>
 
-        <!-- ZONE CENTRALE RENDUE DYNAMIQUE (v-if / v-else) -->
+        <!-- ZONE CENTRALE RENDUE DYNAMIQUE -->
         <main class="main-dashboard">
           <header class="dashboard-header">
             <span>
-              {{ currentView === 'browse' ? 'Générateur de Playlist' : 'Bibliothèque Globale' }} &bull; ITU S6
+              {{ 
+                currentView === 'browse' ? 'Générateur de Playlist' : 
+                currentView === 'tracks' ? 'Bibliothèque Globale' : 'Mes Playlists & Fusion Engine' 
+              }} &bull;
             </span>
           </header>
           
-          <!-- VUE 1 : Formulaire de critères + Résultat de l'algorithme -->
+          <!-- VUE 1 : Générateur de Playlist -->
           <div v-if="currentView === 'browse'">
             <PlaylistForm />
             <PlaylistTracks />
           </div>
 
-          <!-- VUE 2 : Liste complète de la base de données SQLite -->
+          <!-- VUE 2 : Bibliothèque Globale SQLite -->
           <div v-else-if="currentView === 'tracks'">
             <LibraryTracks />
+          </div>
+
+          <!-- VUE 3 : Gestion & Fusion des Playlists Persistées -->
+          <div v-else-if="currentView === 'playlists'">
+            <SavedPlaylists />
           </div>
         </main>
       </div>
 
-      <!-- Le lecteur audio reste toujours visible et actif en bas, peu importe l'onglet -->
+      <!-- Lecteur Audio Persistant -->
       <AudioPlayer />
       
     </div>
   </div>
 </template>
+
+<style scoped>
+.user-badge {
+  padding: 10px 15px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  margin: 10px 15px 20px 15px;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.logout-btn {
+  background: none;
+  border: none;
+  color: #ff453a;
+  cursor: pointer;
+  font-size: 11px;
+  text-decoration: underline;
+}
+.auth-container-layout {
+  padding-top: 5%;
+  width: 100%;
+}
+</style>

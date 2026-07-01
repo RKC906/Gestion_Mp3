@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, nextTick } from 'vue'
 import { usePlaylistStore } from '@/stores/playListStore'
 
 const playlistStore = usePlaylistStore()
@@ -12,26 +12,45 @@ const volume = ref(0.8)
 // Convertit le chemin serveur absolu en URL de streaming relative
 const audioUrl = computed(() => {
   if (!playlistStore.currentTrack) return ''
-  // Récupère uniquement le nom du fichier (ex: Jvke_story.mp3)
   const filename = playlistStore.currentTrack.server_path.split('/').pop()
   return `http://localhost:8000/tracks/${filename}`
 })
 
-// Surveiller le changement de piste
-watch(audioUrl, () => {
-  if (audioRef.value) {
+// 🔁 SURVEILLANCE 1 : Gère le changement de morceau de manière sécurisée
+watch(audioUrl, async (newUrl) => {
+  if (!audioRef.value) return
+
+  // 1. On met en pause l'ancien flux pour stopper net toute requête réseau en cours
+  audioRef.value.pause()
+
+  if (newUrl) {
+    // 2. On change la source manuellement en pur JavaScript 
+    // Cela évite que le moteur réactif de Vue ne s'emmêle les pinceaux (patchDOMProp)
+    audioRef.value.src = newUrl
     audioRef.value.load()
+
+    // 3. On attend que le DOM se stabilise avant de lancer la lecture
     if (playlistStore.isPlaying) {
-      audioRef.value.play().catch(err => console.log("Play bloqué par le navigateur :", err))
+      await nextTick()
+      audioRef.value.play().catch(err => {
+        // Capture les blocages de sécurité des navigateurs (ex: autoplay sans clic préalable)
+        console.log("Lecture différée ou suspendue par le navigateur :", err.message)
+      })
     }
+  } else {
+    audioRef.value.src = ''
   }
 })
 
-// Surveiller l'action Play/Pause depuis le store
-watch(() => playlistStore.isPlaying, (newValue) => {
-  if (!audioRef.value) return
+// 🔁 SURVEILLANCE 2 : Gère uniquement les clics sur le bouton Play/Pause global
+watch(() => playlistStore.isPlaying, async (newValue) => {
+  if (!audioRef.value || !audioRef.value.src) return
+  await nextTick()
+  
   if (newValue) {
-    audioRef.value.play().catch(() => playlistStore.isPlaying = false)
+    audioRef.value.play().catch(() => {
+      playlistStore.isPlaying = false
+    })
   } else {
     audioRef.value.pause()
   }
@@ -56,13 +75,11 @@ const handleVolumeChange = (e: Event) => {
   if (audioRef.value) audioRef.value.volume = volume.value
 }
 
-// Calcul du pourcentage pour la barre de progression visuelle
 const progressPercent = computed(() => {
   if (!duration.value) return 0
   return (currentTime.value / duration.value) * 100
 })
 
-// Formatage du temps en MM:SS
 const formatTime = (time: number) => {
   const mins = Math.floor(time / 60)
   const secs = Math.floor(time % 60)
@@ -71,10 +88,9 @@ const formatTime = (time: number) => {
 </script>
 
 <template>
-  <!-- Balise Audio HTML5 cachée en tâche de fond -->
+  <!-- NOTE : Le :src="audioUrl" a été supprimé d'ici pour laisser le script piloter l'élément -->
   <audio 
     ref="audioRef" 
-    :src="audioUrl" 
     @timeupdate="onTimeUpdate" 
     @loadedmetadata="onLoadedMetadata"
     @ended="onAudioEnded"

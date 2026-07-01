@@ -1,107 +1,127 @@
-import pika
-import json
 import os
+import json
+import pika
 import requests
-import shutil
-from shared_logger import setup_logger
+import config
+from logger import log_action
 
-# --- CONFIGURATION ---
-INPUT_QUEUE = "queue_metadonnees_extraites"
-API_URL = "http://localhost:8000/api/upload"  # URL temporaire de votre future API Web
-ERROR_DIR = "./musique_erreur"               # Dossier de quarantaine en cas d'erreur
+BLACKLIST_FILE = "blacklist.json"
+DURATION_LIMIT_FILE = "duration_limit.json"
 
-# Initialisation du logger partagé pour le Programme 3
-logger = setup_logger("Programme 3")
+def check_blacklist(artist: str, genre: str):
+    """Vérifie si l'artiste ou le genre est présent dans le fichier JSON de blacklist."""
+    if not os.path.exists(BLACKLIST_FILE):
+        return False, ""
+    try:
+        with open(BLACKLIST_FILE, "r", encoding="utf-8") as f:
+            blacklist_data = json.load(f)
+        
+        blacklisted_genres = [g.lower().strip() for g in blacklist_data.get("genres", [])]
+        blacklisted_artists = [a.lower().strip() for a in blacklist_data.get("artists", [])]
+        
+        if genre and genre.lower().strip() in blacklisted_genres:
+            return True, f"Le genre '{genre}' fait partie de la blacklist locale."
+        if artist and artist.lower().strip() in blacklisted_artists:
+            return True, f"L'artiste '{artist}' fait partie de la blacklist locale."
+    except Exception as e:
+        log_action("Programme 3", f"Erreur lors de la lecture de blacklist.json : {e}", "ERROR")
+    return False, ""
 
-# Création du dossier d'erreur s'il n'existe pas
-if not os.path.exists(ERROR_DIR):
-    os.makedirs(ERROR_DIR)
+def check_duration_limit(duration_seconds: int):
+    """
+    Vérifie si la durée du fichier dépasse la limite configurée en secondes.
+    """
+    if not os.path.exists(DURATION_LIMIT_FILE):
+        return False, ""
+    try:
+        with open(DURATION_LIMIT_FILE, "r", encoding="utf-8") as f:
+            limit_data = json.load(f)
+        
+        max_duration = limit_data.get("max_duration_seconds", 0)
+        
+        if max_duration > 0 and duration_seconds > max_duration:
+            mins_limit = max_duration // 60
+            secs_limit = max_duration % 60
+            mins_track = duration_seconds // 60
+            secs_track = duration_seconds % 60
+            return True, f"Durée de {mins_track}m {secs_track}s supérieure à la limite de {mins_limit}m {secs_limit}s ({max_duration}s)."
+    except Exception as e:
+        log_action("Programme 3", f"Erreur lors de la lecture de duration_limit.json : {e}", "ERROR")
+    return False, ""
 
 def callback(ch, method, properties, body):
-    filepath = None
-    filename = "Inconnu"
+    metadata = json.loads(body.decode('utf-8'))
+    file_path = metadata["file_path"]
+    file_name = os.path.basename(file_path)
+
+    log_action("Programme 3", f"Analyse, filtrage et envoi de {file_name} → en cours...")
+
+    if not os.path.exists(file_path):
+        log_action("Programme 3", f"Fichier introuvable localement : {file_path}", "ERROR")
+        ch.basic_ack(delivery_tag=method.delivery_tag)
+        return
+
+    track_title = metadata.get("title", file_name)
+    track_artist = metadata.get("artist", "Inconnu")
+    track_genre = metadata.get("genre", "Inconnu")
+    track_duration = int(metadata.get("duration", 0))
+
+    # --- ÉTAPES DE FILTRAGE SÉCURISÉ ---
+    is_blacklisted, blacklist_reason = check_blacklist(track_artist, track_genre)
+    is_too_long, duration_reason = check_duration_limit(track_duration)
     
-    try:
-        # 1. Extraction des données du message RabbitMQ
-        data = json.loads(body.decode('utf-8'))
-        filepath = data.get("filepath")
-        metadata = data.get("metadata")
+    status_api = False
 
-        if not filepath or not os.path.exists(filepath):
-            logger.warning(f"Fichier introuvable localement : {filepath}")
-            ch.basic_ack(delivery_tag=method.delivery_tag)
-            return
-
-        filename = os.path.basename(filepath)
-        logger.info(f"Envoi vers l'API démarré pour {filename}")
-
-        # 2. Préparation du payload (Fichier + Métadonnées)
-        # On ouvre le fichier en mode binaire 'rb'
-        files = {'file': open(filepath, 'rb')}
-        # On passe le dictionnaire de métadonnées sous forme de chaîne JSON
-        payload = {'metadata': json.dumps(metadata)}
-
+    if is_blacklisted:
+        log_action("Programme 3", f"🚫 REJET BLACKLIST pour {file_name} ➔ {blacklist_reason}", "WARNING")
+    elif is_too_long:
+        log_action("Programme 3", f"⏳ REJET DURÉE pour {file_name} ➔ {duration_reason}", "WARNING")
+    else:
         try:
-            # 3. Envoi de la requête HTTP POST à l'API Web
-            # Timeout de 10 secondes pour éviter que le script ne reste bloqué si le web est lent
-            response = requests.post(API_URL, files=files, data=payload, timeout=10)
-            
-            # Fermeture propre du fichier après envoi
-            files['file'].close()
+            form_fields = {
+                "title": str(track_title),
+                "artist": str(track_artist),
+                "genre": str(track_genre),
+                "duration": str(track_duration),
+                "language": str(metadata.get("language", "Inconnu")) if metadata.get("language") else "Inconnu"
+            }
 
-            # 4. Vérification de la réponse de l'API
+            with open(file_path, "rb") as f:
+                files = {"file": (file_name, f, "audio/mpeg")}
+                response = requests.post(config.API_URL, data=form_fields, files=files)
+
             if response.status_code in [200, 201]:
-                logger.info(f"Envoi réussi (Success) pour {filename}")
-                
-                # Nettoyage : Suppression du fichier local original
-                os.remove(filepath)
-                logger.info(f"Fichier local supprimé : {filename}")
-                
-                # Validation du message dans RabbitMQ
-                ch.basic_ack(delivery_tag=method.delivery_tag)
-                
+                log_action("Programme 3", f"API a accepté le fichier {file_name}")
+                status_api = True
             else:
-                raise requests.exceptions.RequestException(f"Le serveur a répondu avec le code {response.status_code}")
+                log_action("Programme 3", f"Refus API ({response.status_code}) pour {file_name}", "ERROR")
+        except Exception as e:
+            log_action("Programme 3", f"Erreur réseau lors de l'envoi : {e}", "ERROR")
 
-        except (requests.exceptions.RequestException, Exception) as api_error:
-            # S'assurer que le fichier est fermé si l'erreur a eu lieu pendant l'envoi
-            if 'file' in files and not files['file'].closed:
-                files['file'].close()
-                
-            logger.error(f"Échec de l'envoi à l'API pour {filename} : {str(api_error)}")
-            
-            # 5. Gestion des erreurs (Règle Mr Naina) : Déplacement en quarantaine
-            dest_path = os.path.join(ERROR_DIR, filename)
-            shutil.move(filepath, dest_path)
-            logger.warning(f"Fichier déplacé dans le dossier d'erreur : {dest_path}")
-            
-            # On acquitte le message pour libérer RabbitMQ, le problème physique étant traité
-            ch.basic_ack(delivery_tag=method.delivery_tag)
-
+    # Transmission du verdict final au nettoyeur (Programme 4)
+    try:
+        cleanup_payload = {
+            "file_path": file_path,
+            "success": status_api
+        }
+        ch.queue_declare(queue=config.QUEUE_CLEANUP, durable=False)
+        ch.basic_publish(
+            exchange='',
+            routing_key=config.QUEUE_CLEANUP,
+            body=json.dumps(cleanup_payload)
+        )
+        ch.basic_ack(delivery_tag=method.delivery_tag)
     except Exception as e:
-        logger.error(f"Erreur critique lors du traitement du message dans le Programme 3 : {str(e)}")
-        # En cas de crash du script avant d'avoir traité le fichier, on remet le message dans la file
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+        log_action("Programme 3", f"Erreur MQ Queue 3 : {e}", "ERROR")
 
 def main():
-    try:
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host='localhost'))
-        channel = connection.channel()
+    connection = pika.BlockingConnection(pika.ConnectionParameters(host=config.RABBITMQ_HOST))
+    channel = connection.channel()
+    channel.queue_declare(queue=config.QUEUE_METADATA, durable=False)
 
-        # Déclaration de la file d'attente à écouter
-        channel.queue_declare(queue=INPUT_QUEUE, durable=True)
-
-        # Un seul message à la fois
-        channel.basic_qos(prefetch_count=1)
-        channel.basic_consume(queue=INPUT_QUEUE, on_message_callback=callback)
-
-        logger.info("En attente de métadonnées pour envoi vers l'API. Pour quitter : CTRL+C")
-        channel.start_consuming()
-
-    except KeyboardInterrupt:
-        logger.info("Arrêt du Programme 3 par l'utilisateur.")
-    except Exception as e:
-        logger.error(f"Erreur de connexion RabbitMQ dans le Programme 3 : {str(e)}")
+    log_action("Programme 3", "En attente de messages dans la Queue 2...")
+    channel.basic_consume(queue=config.QUEUE_METADATA, on_message_callback=callback, auto_ack=False)
+    channel.start_consuming()
 
 if __name__ == "__main__":
     main()

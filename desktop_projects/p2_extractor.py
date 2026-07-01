@@ -1,106 +1,105 @@
-import pika
-import json
 import os
-from datetime import datetime
-from tinytag import TinyTag
-from shared_logger import setup_logger
+import json
+import pika
+import config
+from logger import log_action
 
-# --- CONFIGURATION ---
-INPUT_QUEUE = "queue_fichiers_detectes"
-OUTPUT_QUEUE = "queue_metadonnees_extraites"
+# Essayer d'importer mutagen pour lire les tags MP3
+try:
+    from mutagen.mp3 import MP3
+    from mutagen.easyid3 import EasyID3
+except ImportError:
+    MP3 = None
+    EasyID3 = None
 
-# Initialisation du logger partagé pour le Programme 2
-logger = setup_logger("Programme 2")
+def extract_metadata(file_path):
+    """Extraie le titre, l'artiste, le genre et la durée en secondes du MP3."""
+    base_name = os.path.basename(file_path)
+    title = base_name
+    artist = "Inconnu"
+    genre = "Inconnu"
+    duration = 0
+    language = "Inconnu"
 
-def extract_metadata(filepath):
-    """Extrait les métadonnées du fichier MP3 à l'aide de TinyTag."""
+    if MP3 is None:
+        log_action("Programme 2", "Mutagen n'est pas installé. Utilisation des valeurs par défaut.", "WARNING")
+        return title, artist, genre, duration, language
+
     try:
-        tag = TinyTag.get(filepath)
-        
-        # Récupération des données ou affectation d'une valeur par défaut si vide
-        metadata = {
-            "title": tag.title if tag.title else os.path.basename(filepath),
-            "artist": tag.artist if tag.artist else "Artiste Inconnu",
-            "genre": tag.genre if tag.genre else "Inconnu",
-            "duration": round(tag.duration) if tag.duration else 0, # Durée en secondes
-            "language": "Malagasy" # Par défaut ou à adapter si dispo dans vos tags customs
-        }
-        return metadata
+        # Lecture de la durée globale du fichier audio
+        audio = MP3(file_path)
+        duration = int(audio.info.length)
+
+        # Lecture des métadonnées textuelles (ID3)
+        try:
+            tags = EasyID3(file_path)
+            title = tags.get("title", [base_name])[0]
+            artist = tags.get("artist", ["Inconnu"])[0]
+            genre = tags.get("genre", ["Inconnu"])[0]
+            language = tags.get("language", ["Inconnu"])[0]
+        except Exception:
+            # Si le fichier n'a pas de tags ID3, on garde les valeurs par défaut
+            pass
+
     except Exception as e:
-        logger.error(f"Impossible de lire les métadonnées de {filepath} : {str(e)}")
-        return None
+        log_action("Programme 2", f"Erreur lors de l'analyse du fichier {base_name} : {e}", "ERROR")
+
+    return title, artist, genre, duration, language
 
 def callback(ch, method, properties, body):
-    """Fonction déclenchée à chaque réception d'un message dans la Queue 1."""
     try:
-        # Lecture du message provenant du Programme 1
         data = json.loads(body.decode('utf-8'))
-        filepath = data.get("filepath")
-        
-        if not filepath or not os.path.exists(filepath):
+        file_path = data.get("file_path")
+
+        if not file_path or not os.path.exists(file_path):
             ch.basic_ack(delivery_tag=method.delivery_tag)
             return
 
-        filename = os.path.basename(filepath)
-        heure_debut = datetime.now().strftime("%Hh%Mmin%Ss")
-        
-        # Log de début d'extraction comme demandé par Mr Naina
-        logger.info(f"Extraction démarrée pour {filename}")
+        file_name = os.path.basename(file_path)
+        log_action("Programme 2", f"Analyse et extraction ID3 pour {file_name}...")
 
-        # Extraction des tags MP3
-        metadata = extract_metadata(filepath)
-        
-        if metadata:
-            # Préparation du message enrichi pour le Programme 3
-            output_message = {
-                "filepath": filepath,
-                "metadata": metadata
-            }
-            
-            # Publication dans la Queue 2
-            ch.basic_publish(
-                exchange='',
-                routing_key=OUTPUT_QUEUE,
-                body=json.dumps(output_message),
-                properties=pika.BasicProperties(
-                    delivery_mode=2, # Rendre le message persistant
-                )
-            )
-            
-            heure_fin = datetime.now().strftime("%Hh%Mmin%Ss")
-            # Log de fin d'extraction
-            logger.info(f"Extraction terminée à {heure_fin} pour {filename}")
-        
-        # Accuser réception du message à RabbitMQ (il est supprimé de la Queue 1)
+        # Extraction des caractéristiques du morceau
+        title, artist, genre, duration, language = extract_metadata(file_path)
+
+        # Construction du payload complet attendu par p3_sender
+        metadata_payload = {
+            "file_path": file_path,
+            "title": title,
+            "artist": artist,
+            "genre": genre,
+            "duration": duration,
+            "language": language
+        }
+
+        # Transfert sécurisé vers la Queue 2 (queue_metadonnees)
+        ch.queue_declare(queue=config.QUEUE_METADATA, durable=False)
+        ch.basic_publish(
+            exchange='',
+            routing_key=config.QUEUE_METADATA,
+            body=json.dumps(metadata_payload)
+        )
+
         ch.basic_ack(delivery_tag=method.delivery_tag)
+        log_action("Programme 2", f"✅ Métadonnées transférées avec succès pour {file_name}")
 
     except Exception as e:
-        logger.error(f"Erreur lors du traitement du message : {str(e)}")
-        # En cas d'erreur de traitement, on ne supprime pas le message de la Queue 1
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+        log_action("Programme 2", f"Erreur lors du traitement du message : {e}", "ERROR")
+        ch.basic_ack(delivery_tag=method.delivery_tag)
 
 def main():
     try:
-        connection = pika.BlockingConnection(pika.ConnectionParameters(host='localhost'))
+        connection = pika.BlockingConnection(pika.ConnectionParameters(host=config.RABBITMQ_HOST))
         channel = connection.channel()
+        channel.queue_declare(queue=config.QUEUE_NEW_FILES, durable=False)
 
-        # Déclaration des deux files d'attente
-        channel.queue_declare(queue=INPUT_QUEUE, durable=True)
-        channel.queue_declare(queue=OUTPUT_QUEUE, durable=True)
-
-        # Configuration pour traiter un seul message à la fois (Fair Dispatch)
-        channel.basic_qos(prefetch_count=1)
-        
-        # Consommer la Queue 1
-        channel.basic_consume(queue=INPUT_QUEUE, on_message_callback=callback)
-
-        logger.info("En attente de fichiers MP3 pour extraction. Pour quitter, faites CTRL+C")
+        log_action("Programme 2", "Extracteur prêt et à l'écoute de la Queue 1...")
+        channel.basic_consume(queue=config.QUEUE_NEW_FILES, on_message_callback=callback, auto_ack=False)
         channel.start_consuming()
 
     except KeyboardInterrupt:
-        logger.info("Arrêt du Programme 2 par l'utilisateur.")
+        print("\n👋 Fermeture du Programme 2.")
     except Exception as e:
-        logger.error(f"Erreur de connexion RabbitMQ dans le Programme 2 : {str(e)}")
+        print(f"[ERREUR RÈSEAU] Échec de liaison avec RabbitMQ : {e}")
 
 if __name__ == "__main__":
     main()
